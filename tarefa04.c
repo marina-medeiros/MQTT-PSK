@@ -16,6 +16,7 @@
  #include "hardware/adc.h"
 
 const uint led_pin_green = 11;
+const uint led_pin_red = 13;
 #define BUTTON_A 5
 #define ADC_CHANNEL_TEMPSENSOR 4
 
@@ -23,6 +24,8 @@ const uint led_pin_green = 11;
 void setup(){
     gpio_init(led_pin_green);
     gpio_set_dir(led_pin_green, GPIO_OUT);
+    gpio_init(led_pin_red);
+    gpio_set_dir(led_pin_red, GPIO_OUT);
 
     gpio_init(BUTTON_A);
     gpio_set_dir(BUTTON_A, GPIO_IN);
@@ -31,21 +34,42 @@ void setup(){
      adc_init();
      adc_select_input(ADC_CHANNEL_TEMPSENSOR);
      adc_set_temp_sensor_enabled(true);
-
 }
 
-void vBotaoTask(){
-    int16_t accel_raw[3], gyro_raw[3], temp_raw;
+void vTemperatureTask(){
+    while (true){
+        adc_set_temp_sensor_enabled(true);
+        adc_select_input(4);
+        // converte o valor para abranger 12 bits no máximo
+        const float conversionFactor = 3.3f / (1 << 12);
+        float adc = (float)adc_read() * conversionFactor;
+        float tempC = 27.0f - (adc - 0.706f) / 0.001721f; // Calculo para a temperatura aproximada mostrado no datasheet do RP2040
+        printf("Temperatura: %0.2f\n", tempC);
+        
+        char mensagem[80];
+        snprintf(mensagem, sizeof(mensagem),
+            "Temperatura: %.2f\n", tempC
+        );
+        
+        if (mqtt_comm_publish("topico/subtopico", mensagem, strlen(mensagem))) {
+            printf("MQTT enviado!\n");
+            gpio_put(led_pin_red, 1);
+            sleep_ms(1000);
+            gpio_put(led_pin_red, 0);
+        }
+        vTaskDelay(12000 / portTICK_PERIOD_MS); // 30 segundos
+    }
+}
+
+void vButtonTask(){
     while (true) {
         bool button_a_state = gpio_get(BUTTON_A); 
         sleep_ms(50);
 
-        mpu6050_read_raw(accel_raw, gyro_raw, &temp_raw);
-        float temperature = (temp_raw / 340.0f) + 36.53f; 
 
         char mensagem[80];
         snprintf(mensagem, sizeof(mensagem),
-            "Botão: %d\n Temperatura: %.2f\n", button_a_state, temperature
+            "Botão: %d\n", button_a_state
         );
 
         printf("Mensagem: %s\n", mensagem);
@@ -66,9 +90,6 @@ void vBotaoTask(){
 int main() {
     stdio_init_all();          // Inicializa USB serial
     sleep_ms(5000);
-    mpu6050_setup_i2c();       // Configura barramento I2C
-    mpu6050_reset();           // Reinicia o sensoreu 
-    mpu6050_set_accel_range(1);
     setup();
 
     connect_to_wifi("Laica-IoT", "Laica321"); // Conecta ao Wi-Fi
@@ -76,6 +97,7 @@ int main() {
     
     mqtt_setup("picoMarina01", "10.24.12.224", "usuario1234", "senha1234");
 
-    xTaskCreate(vBotaoTask, "Button Task", 256, NULL, 1, NULL);
+    xTaskCreate(vButtonTask, "Button Task", 256, NULL, 1, NULL);
+    xTaskCreate(vTemperatureTask, "Temperature Task", 256, NULL, 1, NULL);
     vTaskStartScheduler();
 }
