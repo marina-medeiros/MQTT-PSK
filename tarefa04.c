@@ -57,7 +57,7 @@ void vTemperatureTask(){
             vTaskDelay(1000 / portTICK_PERIOD_MS);
             gpio_put(led_pin_red, 0);
         }
-        vTaskDelay(12000 / portTICK_PERIOD_MS); // 30 segundos
+        vTaskDelay(12000 / portTICK_PERIOD_MS);
     }
 }
 
