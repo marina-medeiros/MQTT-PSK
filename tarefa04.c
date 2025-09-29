@@ -54,7 +54,7 @@ void vTemperatureTask(){
         if (mqtt_comm_publish("topico/subtopico", mensagem, strlen(mensagem))) {
             printf("MQTT enviado!\n");
             gpio_put(led_pin_red, 1);
-            sleep_ms(1000);
+            vTaskDelay(1000 / portTICK_PERIOD_MS);
             gpio_put(led_pin_red, 0);
         }
         vTaskDelay(12000 / portTICK_PERIOD_MS); // 30 segundos
@@ -64,8 +64,7 @@ void vTemperatureTask(){
 void vButtonTask(){
     while (true) {
         bool button_a_state = gpio_get(BUTTON_A); 
-        sleep_ms(50);
-
+        vTaskDelay(50 / portTICK_PERIOD_MS);
 
         char mensagem[80];
         snprintf(mensagem, sizeof(mensagem),
@@ -78,7 +77,7 @@ void vButtonTask(){
         if (mqtt_comm_publish("topico/subtopico", mensagem, strlen(mensagem))) {
             printf("MQTT enviado!\n");
             gpio_put(led_pin_green, 1);
-            sleep_ms(1000);
+            vTaskDelay(1000 / portTICK_PERIOD_MS);
             gpio_put(led_pin_green, 0);
         }
 
